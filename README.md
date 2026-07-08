@@ -1,37 +1,50 @@
-# Gitlab Recurring Issue Creation
+# Forgejo Recurring Issue Creation
 
-A small cronjob to periodically raise pre-defined Gitlab tickets.
+A small cronjob to periodically raise pre-defined Forgejo issues.
 
-The aim of this script is to fill [a gap](https://gitlab.com/gitlab-org/gitlab/-/issues/15981) in Gitlab's capabilities, by periodically raising tickets for recurring tasks.
+The aim of this script is to fill a gap in Forgejo's capabilities, by periodically raising issues for recurring tasks. (Adapted from the original [gitlab_recurring_issue](https://projects.bentasker.co.uk/gils_projects/project/utilities/gitlab_recurring_issue.html).)
 
-Project management can be found [in my Gitlab mirror](https://projects.bentasker.co.uk/gils_projects/project/utilities/gitlab_recurring_issue.html).
+Because Forgejo shares an API with Gitea, this should also work against Gitea instances.
 
 ---
 
 ### Pre-Requisites
 
-You will need to create a [Personal Access Token](https://docs.gitlab.com/ee/user/profile/personal_access_tokens.html) for the script to use when creating issues.
+You will need to create an Access Token for the script to use when creating issues (Settings → Applications → Manage Access Tokens).
 
-The user associated with the token should be added to relevant projects with `Developer` privileges (without this, it'll be able to create issues but won't be able to add labels or assign the issue).
+The token's owner must have write access to the target repositories (needed to create issues, add labels and set assignees) - this means they must be part of the organisation which owns the repo.
+
+#### Required Token Scopes
+
+The script needs the following scopes:
+
+| Scope | Why |
+|---|---|
+| `read:user` | Startup authentication check against `/user` |
+| `read:repository` | Verifies the target repo exists and reads its existing labels |
+| `write:issue` | Creates the issue itself |
+| `write:repository` | Required for **any** label handling: Forgejo treats both creating new labels and attaching existing ones to an issue as repository-write operations. Without this scope, labels are dropped silently by the issue-create endpoint. |
 
 
 ---
 
 ### Auth Configuration
 
-You will need to provide your Gitlab URL (if not `gitlab.com`) and personal access token. This can be done in the YAML config file or via environment variable (if you're running on Kubernetes, the latter is preferred as it allows the token to be stored in a secret).
+You will need to provide your Forgejo URL and access token. This can be done in the YAML config file or via environment variable (if you're running on Kubernetes, the latter is preferred as it allows the token to be stored in a secret).
 
 ```sh
-GITLAB_SERVER="https://gitlab.example.com"
-GITLAB_TOKEN="<my token>"
+FORGEJO_SERVER="https://forgejo.example.com"
+FORGEJO_TOKEN="<my token>"
 ```
 
 If you wish to provide via YAML instead, add the following to your config file
 ```yaml
-gitlab:
-  url: "https://gitlab.example.com" 
+forgejo:
+  url: "https://forgejo.example.com"
   token: "<my token>"
 ```
+
+If neither is provided, the server defaults to `https://codeberg.org`.
 
 ---
 
@@ -41,10 +54,10 @@ Ticket templates consist of a few items
 
 * Title to use (mandatory)
 * Description to use (mandatory)
-* Project and namespace to create within (mandatory)
+* Repository to create within, in `owner/repo` form (mandatory. key name `repo`, or the legacy alias `project` from the GitLab-flavoured version of this tool)
 * Schedule (mandatory, see below)
 * Labels to apply (optional)
-* Issue assignee (optional)
+* Issue assignee (optional, Forgejo username)
 
 They should be placed under the `tickets` attribute in the config file
 
@@ -114,12 +127,12 @@ schedule:
 
 An example configuration might look like this
 ```yaml
-gitlab:
-  url: https://gitlab.example.com
+forgejo:
+  url: https://forgejo.example.com
 tickets:
    - title: "Cook Roast Dinner"
      active: true
-     project: home/HOME
+     repo: home/HOME
      schedule:
        nth:
         n: 2
@@ -130,7 +143,7 @@ tickets:
    - title: "File Tax Return"
      active: true
      due_in_days: 30
-     project: home/finances
+     repo: home/finances
      schedule:
        day: 1
        month: Sep
@@ -139,7 +152,7 @@ tickets:
      labels: ["task", "finances"]
    - title: "Check tyre pressures"
      active: true
-     project: home/vehicles
+     repo: home/vehicles
      schedule:
        every: Sunday
      description: "Check car type pressures"
@@ -149,13 +162,15 @@ tickets:
 
 The `due_in_days` attribute is optional, but when present is used to calculate the issue due date. The value is the number of days from the date the ticket is raised.
 
+Labels that don't already exist in the target repository will be created automatically (with a placeholder colour) provided the token has repository write scope.
+
 ---
 
 ### Description Files
 
 Although ticket descriptions can be set in YAML (via `description`), it may sometimes be desirable to provide descriptions that don't fit well into YAML.
 
-The system is able to read descriptions from a file defined in `description_file` (if set, this will override `description`). 
+The system is able to read descriptions from a file defined in `description_file` (if set, this will override `description`).
 
 Files should be stored in the template directory (the location of this is set in env var `TEMPLATE_DIR`, which defaults to `/templates`) and **must** have the suffix `.template`.
 
@@ -164,7 +179,7 @@ For example to use `/templates/test.template` to populate a ticket description:
 ```yaml
    - title: "Check tyre pressures"
      active: true
-     project: home/vehicles
+     repo: home/vehicles
      schedule:
        every: Sunday
      description_file: test.template
@@ -180,15 +195,15 @@ For example to use `/templates/test.template` to populate a ticket description:
 The script is intended to be run from within a container:
 ```
 docker run --rm \
--e GITLAB_TOKEN="<my token>" \
--e GITLAB_SERVER="https://gitlab.example.com" \
+-e FORGEJO_TOKEN="<my token>" \
+-e FORGEJO_SERVER="https://forgejo.example.com" \
 -v $PWD/examples/example_config.yml:/config.yml \
-ghcr.io/bentasker/gitlab_recurring_issue:0.1
+ghcr.io/bentasker/forgejo_recurring_issue:0.1
 ```
 
 Note: if the config needs to be mounted elsewhere, the location can be provided in env var `CONFIG_FILE`
 
-The environment variable `DRY_RUN` can be used to run without writing into Gitlab - this will simply print details for tickets who's schedule matches the run time.
+The environment variable `DRY_RUN` can be used to run without writing into Forgejo - this will simply print details for tickets who's schedule matches the run time.
 
 The environment variable `FORCE` can be used to ignore schedule information: when set to `true` all configured tickets will be raised (or, output if `DRY_RUN` is also active).
 
@@ -208,10 +223,5 @@ Because the script is stateless, it doesn't know when you last ran it, so if you
 
 ## License
 
-Copyright (c) 2024 B Tasker
+Copyright (c) 2026 B Tasker
 Released under [MIT License](https://www.bentasker.co.uk/pages/licenses/mit-license.html)
-
-
-
-
-
