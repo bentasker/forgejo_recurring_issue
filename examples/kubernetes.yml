@@ -1,12 +1,12 @@
 # Create the token first
-# kubectl create secret generic gitlab-auth --from-literal=token=<my token>
+# kubectl create secret generic forgejo-auth --from-literal=token=<my token>
 
 ---
 
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: gitlab-recurring-issues
+  name: forgejo-recurring-issues
 spec:
   schedule: "30 5 * * *"
   failedJobsHistoryLimit: 5
@@ -17,8 +17,8 @@ spec:
             spec:
                 restartPolicy: Never
                 containers:
-                - name: gitlab-recurring
-                  image: ghcr.io/bentasker/gitlab_recurring_issue:0.1
+                - name: forgejo-recurring
+                  image: ghcr.io/bentasker/forgejo_recurring_issue:0.1
                   imagePullPolicy: IfNotPresent
                   volumeMounts:
                   - mountPath: /config.yml
@@ -27,26 +27,26 @@ spec:
                   env:
                   - name: DRY_RUN
                     value: "false"
-                  - name: GITLAB_TOKEN
-                    valueFrom: 
+                  - name: FORGEJO_TOKEN
+                    valueFrom:
                         secretKeyRef:
-                            name: "gitlab-auth"
+                            name: "forgejo-auth"
                             key: token
                 volumes:
                 - name: configfile
                   configMap:
-                    name: gitlab-recurring-issues
+                    name: forgejo-recurring-issues
 
 ---
 
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: gitlab-recurring-issues
+  name: forgejo-recurring-issues
 data:
   config.yml: |
-    gitlab:
-        url: https://gitlab.example.com
+    forgejo:
+        url: https://forgejo.example.com
     labels: ["RecurringIssue"]
     tickets:
       - title: "Test nth sunday"
@@ -55,11 +55,11 @@ data:
             nth:
                 n: 2
                 weekday: Sun
-        project: misc/test_proj
+        repo: misc/test_repo
         description: "This is a test issue"
         assignee: ben
         labels: ["task", "foobar"]
-        
+
       - title: "Check Softener Salt"
         active: true
         due_in_days: 7
@@ -67,8 +67,6 @@ data:
             day: 8
             month: "*"
         description: "Check whether the softener needs more salt adding"
-        project: misc/test_proj
+        repo: misc/test_repo
         assignee: ben
         labels: ["task"]
-
-    

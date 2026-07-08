@@ -1,4 +1,3 @@
-foo: bar
 # These labels will be added to every created issue
 labels: ["RecurringIssue"]
 tickets:
@@ -9,6 +8,6 @@ tickets:
      schedule:
        every: run
      description: "This is a test issue"
-     project: misc/test_proj
+     repo: misc/test_repo
      assignee: btasker
      labels: ["task", "foobar"]
