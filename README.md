@@ -198,7 +198,7 @@ docker run --rm \
 -e FORGEJO_TOKEN="<my token>" \
 -e FORGEJO_SERVER="https://forgejo.example.com" \
 -v $PWD/examples/example_config.yml:/config.yml \
-ghcr.io/bentasker/forgejo_recurring_issue:0.1
+codeberg.org/bentasker/forgejo_recurring_issue:0.1.2
 ```
 
 Note: if the config needs to be mounted elsewhere, the location can be provided in env var `CONFIG_FILE`

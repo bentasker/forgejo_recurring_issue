@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 *)",
+      "Bash(pip install *)",
+      "Bash(DRY_RUN=true FORCE=true CONFIG_FILE=examples/example_config.yml TEMPLATE_DIR=examples/templates python3 *)",
+      "Bash(DRY_RUN=true CONFIG_FILE=/tmp/dryrun_config.yml TEMPLATE_DIR=examples/templates python3 app/create_issues.py)"
+    ]
+  }
+}
