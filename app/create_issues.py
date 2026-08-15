@@ -207,6 +207,17 @@ def createTicket(ticket):
         if r.status_code not in (200, 201):
             print(f"Warning: unable to set assignees on issue #{issue_number} "
                   f"in {ticket['repo']}: {r.status_code} {r.text}")
+        else:
+            # Success codes alone don't tell us whether or not the assignee was 
+            # set. If the token/owner doesn't have write access to the repo 
+            # Forgejo will silently skip setting assignee: we still get a 201 back
+            # So, check the response body to see if the assignee is actually set
+            applied = [u['login'].lower() for u in (r.json().get('assignees') or [])]
+            missed = [a for a in assignees if a.lower() not in applied]
+            if missed:
+                print(f"Warning: Forgejo did not apply assignees {missed} to issue "
+                      f"#{issue_number} in {ticket['repo']} - check that the token's "
+                      "owner has write access to the repo")
 
 
 def dry_run_print(iss_dict, ticket, labels, assignees):
