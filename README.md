@@ -12,7 +12,10 @@ Because Forgejo shares an API with Gitea, this should also work against Gitea in
 
 You will need to create an Access Token for the script to use when creating issues (Settings → Applications → Manage Access Tokens).
 
-The token's owner must have write access to the target repositories (needed to create issues, add labels and set assignees) - this means they must be part of the organisation which owns the repo.
+The token's owner **must have write access** to the target repositories (needed to create issues, add labels and set assignees) - this means they must be part of the organisation which owns the repo or be explicitly added as a collaborator with Write access.
+
+If the user does not have sufficient access, issues will still open but labels will not be set and issues will not be correctly assigned.
+
 
 #### Required Token Scopes
 
